@@ -7,6 +7,8 @@ import android.app.usage.NetworkStatsManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.ConnectivityManager
 import android.net.TrafficStats
 import android.os.Bundle
@@ -17,7 +19,9 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import java.text.DecimalFormat
@@ -27,7 +31,7 @@ class MainActivity : Activity() {
     private lateinit var totalText: TextView
     private lateinit var downText: TextView
     private lateinit var upText: TextView
-    private lateinit var appList: TextView
+    private lateinit var usageContainer: LinearLayout
     private lateinit var permissionText: TextView
     private val handler = Handler(Looper.getMainLooper())
     private var lastRx = TrafficStats.getTotalRxBytes()
@@ -51,6 +55,7 @@ class MainActivity : Activity() {
         super.onResume()
         refreshPermissions()
         updateTraffic()
+        if (hasUsageAccess()) updateAppUsage()
         handler.removeCallbacks(refresh)
         handler.post(refresh)
     }
@@ -63,7 +68,7 @@ class MainActivity : Activity() {
     private fun buildScreen() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(22, 26, 22, 20)
+            setPadding(dp(18), dp(20), dp(18), dp(16))
             setBackgroundColor(Color.rgb(10, 10, 13))
         }
         val scroll = ScrollView(this)
@@ -72,30 +77,29 @@ class MainActivity : Activity() {
 
         content.addView(label("MO.EL NET", 29, Color.WHITE, true))
         content.addView(label("مدیریت هوشمند مصرف اینترنت", 14, Color.LTGRAY, false))
-        content.addView(space(22))
+        content.addView(space(18))
         val totalCard = card()
         totalCard.addView(label("مجموع مصرف از روشن شدن گوشی", 15, Color.LTGRAY, false))
-        totalText = label("دریافت: --   |   ارسال: --", 20, Color.WHITE, true)
+        totalText = label("دریافت: --   |   ارسال: --", 19, Color.WHITE, true)
         totalCard.addView(totalText)
         content.addView(totalCard)
 
-        content.addView(space(14))
+        content.addView(space(12))
         val speedCard = card()
         speedCard.addView(label("سرعت لحظه‌ای", 17, Color.rgb(255, 65, 75), true))
-        downText = label("↓ دانلود: 0 B/s", 19, Color.WHITE, true)
-        upText = label("↑ آپلود: 0 B/s", 19, Color.WHITE, true)
+        downText = label("↓ دانلود: 0 B/s", 18, Color.WHITE, true)
+        upText = label("↑ آپلود: 0 B/s", 18, Color.WHITE, true)
         speedCard.addView(downText)
         speedCard.addView(upText)
         content.addView(speedCard)
 
-        content.addView(space(14))
+        content.addView(space(12))
         permissionText = label("", 13, Color.LTGRAY, false)
         content.addView(permissionText)
-        val access = actionButton("فعال‌سازی دسترسی آمار برنامه‌ها") {
+        content.addView(actionButton("فعال‌سازی دسترسی آمار برنامه‌ها") {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
-        }
-        content.addView(access)
-        content.addView(actionButton("نمایش نشانگر شناور سرعت") {
+        })
+        content.addView(actionButton("نمایش نشانگر سرعت کنار نوار وضعیت") {
             if (!Settings.canDrawOverlays(this)) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
             } else {
@@ -103,19 +107,27 @@ class MainActivity : Activity() {
             }
         })
         content.addView(actionButton("به‌روزرسانی آمار برنامه‌ها") { updateAppUsage() })
-        content.addView(space(12))
-        content.addView(label("مصرف برنامه‌ها (امروز)", 18, Color.rgb(255, 65, 75), true))
-        appList = label("برای مشاهده جزئیات، دسترسی آمار مصرف را فعال کنید.", 14, Color.WHITE, false)
-        content.addView(appList)
+        content.addView(space(16))
+        content.addView(label("مصرف برنامه‌ها (امروز)", 19, Color.rgb(255, 65, 75), true))
+        content.addView(label("برنامه‌های پرمصرف در ابتدا نمایش داده می‌شوند.", 12, Color.LTGRAY, false))
+        usageContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(usageContainer)
         root.addView(scroll)
         setContentView(root)
     }
 
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(18, 18, 18, 18)
-        setBackgroundColor(Color.rgb(30, 25, 29))
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        background = rounded(Color.rgb(29, 24, 29), dp(16), Color.rgb(90, 30, 42))
     }
+
+    private fun rounded(fill: Int, radius: Int, stroke: Int = Color.TRANSPARENT) =
+        GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = radius.toFloat()
+            if (stroke != Color.TRANSPARENT) setStroke(dp(1), stroke)
+        }
 
     private fun label(text: String, size: Int, color: Int, bold: Boolean): TextView =
         TextView(this).apply {
@@ -123,12 +135,12 @@ class MainActivity : Activity() {
             textSize = size.toFloat()
             setTextColor(color)
             gravity = Gravity.CENTER_VERTICAL
-            if (bold) setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(4, 7, 4, 7)
+            if (bold) setTypeface(null, Typeface.BOLD)
+            setPadding(dp(3), dp(6), dp(3), dp(6))
         }
 
     private fun space(height: Int) = View(this).apply {
-        layoutParams = LinearLayout.LayoutParams(1, height)
+        layoutParams = LinearLayout.LayoutParams(1, dp(height))
     }
 
     private fun actionButton(text: String, action: () -> Unit) =
@@ -139,8 +151,10 @@ class MainActivity : Activity() {
             setOnClickListener { action() }
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = 8 }
+            ).apply { topMargin = dp(7) }
         }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun updateTraffic() {
         val rx = TrafficStats.getTotalRxBytes()
@@ -187,14 +201,18 @@ class MainActivity : Activity() {
 
     private fun updateAppUsage() {
         if (!hasUsageAccess()) {
-            appList.text = "ابتدا دسترسی آمار مصرف را از دکمه بالا فعال کنید."
+            usageContainer.removeAllViews()
+            usageContainer.addView(label("ابتدا دسترسی آمار مصرف را از دکمه بالا فعال کنید.", 14, Color.WHITE, false))
             return
         }
+        usageContainer.removeAllViews()
         try {
             val manager = getSystemService(Context.NETWORK_STATS_SERVICE) as NetworkStatsManager
             val start = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
             }.timeInMillis
             val end = System.currentTimeMillis()
             val usage = HashMap<Int, LongArray>()
@@ -204,34 +222,109 @@ class MainActivity : Activity() {
                     val bucket = NetworkStats.Bucket()
                     while (stats.hasNextBucket()) {
                         if (stats.getNextBucket(bucket)) {
-                            val uid = bucket.uid
-                            val values = usage.getOrPut(uid) { longArrayOf(0, 0) }
+                            val values = usage.getOrPut(bucket.uid) { longArrayOf(0, 0) }
                             values[0] += bucket.rxBytes
                             values[1] += bucket.txBytes
                         }
                     }
-                } finally { stats.close() }
-            }
-            val pm = packageManager
-            val lines = usage.entries
-                .filter { it.key >= 0 && it.value[0] + it.value[1] > 0 }
-                .sortedByDescending { it.value[0] + it.value[1] }
-                .take(20)
-                .map { entry ->
-                    val name = try {
-                        val ai = pm.getApplicationInfo(getPackageForUid(entry.key) ?: "", 0)
-                        pm.getApplicationLabel(ai).toString()
-                    } catch (_: Exception) { "UID ${entry.key}" }
-                    "$name\n  ↓ ${human(entry.value[0])}   ↑ ${human(entry.value[1])}"
+                } finally {
+                    stats.close()
                 }
-            appList.text = if (lines.isEmpty()) "برای امروز داده‌ای ثبت نشده است." else lines.joinToString("\n\n")
+            }
+
+            data class AppUsage(val name: String, val packageName: String, val icon: android.graphics.drawable.Drawable, val rx: Long, val tx: Long) {
+                val total: Long get() = rx + tx
+            }
+
+            val apps = usage.entries.mapNotNull { entry ->
+                if (entry.key < 0 || entry.value[0] + entry.value[1] <= 0) return@mapNotNull null
+                val packages = packageManager.getPackagesForUid(entry.key) ?: return@mapNotNull null
+                val packageName = packages.firstOrNull { pkg ->
+                    try { packageManager.getApplicationInfo(pkg, 0); true } catch (_: Exception) { false }
+                } ?: return@mapNotNull null
+                try {
+                    val info = packageManager.getApplicationInfo(packageName, 0)
+                    AppUsage(
+                        packageManager.getApplicationLabel(info).toString(),
+                        packageName,
+                        packageManager.getApplicationIcon(packageName),
+                        entry.value[0],
+                        entry.value[1]
+                    )
+                } catch (_: Exception) { null }
+            }.sortedByDescending { it.total }.take(30)
+
+            if (apps.isEmpty()) {
+                usageContainer.addView(label("برای امروز داده‌ای ثبت نشده است.", 14, Color.WHITE, false))
+                return
+            }
+            val max = apps.maxOf { it.total }.coerceAtLeast(1L)
+            apps.forEachIndexed { index, app ->
+                usageContainer.addView(appUsageRow(index + 1, app.name, app.icon, app.rx, app.tx, max))
+            }
         } catch (e: Exception) {
-            appList.text = "خواندن آمار برنامه‌ها ممکن نشد. مجوز Usage Access و محدودیت‌های نسخه اندروید را بررسی کنید.\n${e.localizedMessage ?: ""}"
+            usageContainer.addView(label(
+                "خواندن آمار برنامه‌ها ممکن نشد. مجوز Usage Access و محدودیت‌های نسخه اندروید را بررسی کنید.",
+                14, Color.WHITE, false
+            ))
         }
     }
 
-    private fun getPackageForUid(uid: Int): String? {
-        val packages = packageManager.getPackagesForUid(uid)
-        return packages?.firstOrNull()
+    private fun appUsageRow(
+        rank: Int,
+        name: String,
+        icon: android.graphics.drawable.Drawable,
+        rx: Long,
+        tx: Long,
+        max: Long
+    ): View {
+        val outer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(9), dp(10), dp(9))
+            background = rounded(Color.rgb(27, 25, 29), dp(13), Color.rgb(65, 35, 43))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(7) }
+        }
+        val appIcon = ImageView(this).apply {
+            setImageDrawable(icon)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42))
+        }
+        outer.addView(appIcon)
+
+        val details = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, dp(4), 0)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val title = TextView(this).apply {
+            text = "$rank. $name"
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            setTypeface(null, Typeface.BOLD)
+            maxLines = 1
+        }
+        details.addView(title)
+        val totals = TextView(this).apply {
+            text = "↓ ${human(rx)}   ↑ ${human(tx)}   |   جمع: ${human(rx + tx)}"
+            textSize = 11f
+            setTextColor(Color.LTGRAY)
+            maxLines = 2
+        }
+        details.addView(totals)
+        val progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = (((rx + tx).toDouble() / max.toDouble()) * 100).toInt().coerceIn(1, 100)
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(245, 45, 65))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(65, 60, 65))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(6)
+            ).apply { topMargin = dp(5) }
+        }
+        details.addView(progress)
+        outer.addView(details)
+        return outer
     }
 }
