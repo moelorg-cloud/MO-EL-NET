@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
+import android.view.View
 import android.view.Gravity
 import android.view.WindowManager
 import android.widget.LinearLayout
@@ -99,6 +100,9 @@ class SpeedOverlayService : Service() {
         // Pin the compact meter to the top edge, beside the status-bar clock.
         // Do not use NO_LIMITS: on several Samsung builds it shifts the overlay
         // into the middle of the display after a configuration/inset change.
+        val isRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val edgeGravity = if (isRtl) Gravity.RIGHT else Gravity.LEFT
+
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -109,8 +113,9 @@ class SpeedOverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.LEFT
-            x = dp(64)
+            // Persian/RTL: clock edge is right; English/LTR: clock edge is left.
+            gravity = Gravity.TOP or edgeGravity
+            x = dp(72)
             y = 0
         }
 
@@ -143,7 +148,7 @@ class SpeedOverlayService : Service() {
                       else @Suppress("DEPRECATION") Notification.Builder(this)
         return builder.setContentTitle("MO.EL NET")
             .setContentText("نمایشگر کوچک سرعت کنار ساعت فعال است")
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_moel_net)
             .setOngoing(true)
             .build()
     }
