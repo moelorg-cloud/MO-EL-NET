@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,16 +25,24 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android 35 platform and build tools
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Accept SDK licenses and install Android 35
+        run: |
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
-        run: gradle --no-daemon clean assembleDebug
+      - name: Build debug APK (retry transient Maven rate limits)
+        run: |
+          for attempt in 1 2 3; do
+            gradle --no-daemon --max-workers=2 clean assembleDebug && exit 0
+            echo "Build attempt $attempt failed; retrying after dependency mirror/cache warm-up..."
+            sleep 20
+          done
+          exit 1
 
       - name: Verify APK
         run: test -s app/build/outputs/apk/debug/app-debug.apk
