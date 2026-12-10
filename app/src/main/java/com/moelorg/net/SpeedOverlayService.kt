@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -15,6 +17,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.WindowManager
+import android.widget.LinearLayout
 import android.widget.TextView
 import java.text.DecimalFormat
 
@@ -23,6 +26,7 @@ class SpeedOverlayService : Service() {
     private var rx = 0L
     private var tx = 0L
     private var stamp = 0L
+    private var pill: LinearLayout? = null
     private var label: TextView? = null
     private var window: WindowManager? = null
     private val fmt = DecimalFormat("#,##0.0")
@@ -35,7 +39,9 @@ class SpeedOverlayService : Service() {
             val seconds = ((now - stamp).coerceAtLeast(1)) / 1000.0
             val down = if (rx >= 0 && newRx >= rx) ((newRx - rx) / seconds).toLong() else 0L
             val up = if (tx >= 0 && newTx >= tx) ((newTx - tx) / seconds).toLong() else 0L
-            rx = newRx; tx = newTx; stamp = now
+            rx = newRx
+            tx = newTx
+            stamp = now
             label?.text = "↓ ${rate(down)}   ↑ ${rate(up)}"
             handler.postDelayed(this, 1000)
         }
@@ -44,7 +50,7 @@ class SpeedOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        startForeground(41, notification("در حال اندازه‌گیری سرعت اینترنت"))
+        startForeground(41, notification())
         if (Settings.canDrawOverlays(this)) addOverlay()
         rx = android.net.TrafficStats.getTotalRxBytes()
         tx = android.net.TrafficStats.getTotalTxBytes()
@@ -56,22 +62,55 @@ class SpeedOverlayService : Service() {
         window = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         label = TextView(this).apply {
             text = "↓ 0 B/s   ↑ 0 B/s"
-            textSize = 12f
+            textSize = 10.5f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
             setTextColor(Color.WHITE)
-            setPadding(14, 9, 14, 9)
-            setBackgroundColor(Color.rgb(150, 20, 35))
+            setPadding(dp(9), dp(6), dp(9), dp(6))
+            gravity = Gravity.CENTER
+            maxLines = 1
         }
+        pill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(1), dp(1), dp(1), dp(1))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(235, 13, 13, 17))
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), Color.rgb(235, 35, 55))
+            }
+            addView(label)
+        }
+
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                    else WindowManager.LayoutParams.TYPE_PHONE
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             type,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.END; x = 10; y = 55 }
-        try { window?.addView(label, params) } catch (_: Exception) { label = null }
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(6)
+            y = statusBarHeight()
+        }
+        try {
+            window?.addView(pill, params)
+        } catch (_: Exception) {
+            pill = null
+            label = null
+        }
     }
+
+    private fun statusBarHeight(): Int {
+        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id > 0) resources.getDimensionPixelSize(id) else dp(24)
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun rate(value: Long): String {
         if (value < 1024) return "$value B/s"
@@ -86,19 +125,19 @@ class SpeedOverlayService : Service() {
         }
     }
 
-    private fun notification(message: String): Notification {
+    private fun notification(): Notification {
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "moel_net_speed")
                       else @Suppress("DEPRECATION") Notification.Builder(this)
         return builder.setContentTitle("MO.EL NET")
-            .setContentText(message)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentText("نشانگر سرعت نزدیک نوار وضعیت فعال است")
+            .setSmallIcon(R.mipmap.ic_launcher)
             .setOngoing(true)
             .build()
     }
 
     override fun onDestroy() {
         handler.removeCallbacks(ticker)
-        try { if (label != null) window?.removeView(label) } catch (_: Exception) {}
+        try { if (pill != null) window?.removeView(pill) } catch (_: Exception) {}
         super.onDestroy()
     }
 
