@@ -27,7 +27,8 @@ class SpeedOverlayService : Service() {
     private var tx = 0L
     private var stamp = 0L
     private var pill: LinearLayout? = null
-    private var label: TextView? = null
+    private var downLabel: TextView? = null
+    private var upLabel: TextView? = null
     private var window: WindowManager? = null
     private val fmt = DecimalFormat("#,##0.0")
 
@@ -42,7 +43,8 @@ class SpeedOverlayService : Service() {
             rx = newRx
             tx = newTx
             stamp = now
-            label?.text = "↓ ${rate(down)}   ↑ ${rate(up)}"
+            downLabel?.text = "↓ ${rate(down)}"
+            upLabel?.text = "↑ ${rate(up)}"
             handler.postDelayed(this, 1000)
         }
     }
@@ -60,53 +62,65 @@ class SpeedOverlayService : Service() {
 
     private fun addOverlay() {
         window = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        label = TextView(this).apply {
-            text = "↓ 0 B/s   ↑ 0 B/s"
-            textSize = 10.5f
+
+        downLabel = TextView(this).apply {
+            text = "↓ 0 B/s"
+            textSize = 9f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-            setTextColor(Color.WHITE)
-            setPadding(dp(9), dp(6), dp(9), dp(6))
-            gravity = Gravity.CENTER
+            setTextColor(Color.rgb(255, 92, 105))
+            setPadding(dp(5), dp(3), dp(3), dp(3))
             maxLines = 1
         }
+        upLabel = TextView(this).apply {
+            text = "↑ 0 B/s"
+            textSize = 9f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(Color.rgb(90, 190, 255))
+            setPadding(dp(3), dp(3), dp(5), dp(3))
+            maxLines = 1
+        }
+
         pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            setPadding(dp(1), dp(1), dp(1), dp(1))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(1), dp(2), dp(1))
             background = GradientDrawable().apply {
-                setColor(Color.argb(235, 13, 13, 17))
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), Color.rgb(235, 35, 55))
+                setColor(Color.argb(238, 9, 10, 15))
+                cornerRadius = dp(13).toFloat()
+                setStroke(dp(1), Color.rgb(220, 32, 53))
             }
-            addView(label)
+            addView(downLabel)
+            addView(upLabel)
         }
 
         val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                    else WindowManager.LayoutParams.TYPE_PHONE
+
+        // Pin the compact meter to the top edge, beside the status-bar clock.
+        // Do not use NO_LIMITS: on several Samsung builds it shifts the overlay
+        // into the middle of the display after a configuration/inset change.
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
             type,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = dp(70)
-            y = statusBarHeight()
+            gravity = Gravity.TOP or Gravity.LEFT
+            x = dp(64)
+            y = 0
         }
+
         try {
             window?.addView(pill, params)
         } catch (_: Exception) {
             pill = null
-            label = null
+            downLabel = null
+            upLabel = null
         }
-    }
-
-    private fun statusBarHeight(): Int {
-        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
-        return if (id > 0) resources.getDimensionPixelSize(id) else dp(24)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -128,7 +142,7 @@ class SpeedOverlayService : Service() {
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "moel_net_speed")
                       else @Suppress("DEPRECATION") Notification.Builder(this)
         return builder.setContentTitle("MO.EL NET")
-            .setContentText("نشانگر سرعت نزدیک نوار وضعیت فعال است")
+            .setContentText("نمایشگر کوچک سرعت کنار ساعت فعال است")
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
             .build()
