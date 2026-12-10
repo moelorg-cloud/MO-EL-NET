@@ -199,9 +199,8 @@ class MainActivity : Activity() {
             val end = System.currentTimeMillis()
             val usage = HashMap<Int, LongArray>()
             for (type in intArrayOf(ConnectivityManager.TYPE_WIFI, ConnectivityManager.TYPE_MOBILE)) {
-                var stats: NetworkStats? = null
+                val stats = manager.querySummary(type, null, start, end)
                 try {
-                    stats = manager.querySummary(type, null, start, end)
                     val bucket = NetworkStats.Bucket()
                     while (stats.hasNextBucket()) {
                         if (stats.getNextBucket(bucket)) {
@@ -211,7 +210,7 @@ class MainActivity : Activity() {
                             values[1] += bucket.txBytes
                         }
                     }
-                } finally { stats?.close() }
+                } finally { stats.close() }
             }
             val pm = packageManager
             val lines = usage.entries
