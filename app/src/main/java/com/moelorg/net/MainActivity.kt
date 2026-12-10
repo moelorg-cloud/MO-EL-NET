@@ -34,6 +34,7 @@ class MainActivity : Activity() {
     private lateinit var upText: TextView
     private lateinit var appUsageContainer: LinearLayout
     private lateinit var permissionText: TextView
+    private lateinit var meterButton: Button
     private val handler = Handler(Looper.getMainLooper())
     private var lastRx = TrafficStats.getTotalRxBytes()
     private var lastTx = TrafficStats.getTotalTxBytes()
@@ -55,6 +56,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         refreshPermissions()
+        syncSpeedMeter()
         updateTraffic()
         updateAppUsage()
         handler.removeCallbacks(refresh)
@@ -101,15 +103,10 @@ class MainActivity : Activity() {
         content.addView(actionButton("فعال‌سازی دسترسی آمار برنامه‌ها") {
             startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         })
-        content.addView(actionButton("نمایش نشانگر سرعت کنار ساعت") {
-            if (!Settings.canDrawOverlays(this)) {
-                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
-            } else {
-                val serviceIntent = Intent(this, SpeedOverlayService::class.java)
-                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
-                else startService(serviceIntent)
-            }
-        })
+        meterButton = actionButton("نمایشگر کنار ساعت: خاموش") {
+            toggleSpeedMeter()
+        }
+        content.addView(meterButton)
         content.addView(actionButton("به‌روزرسانی آمار برنامه‌ها") { updateAppUsage() })
         content.addView(space(12))
         content.addView(label("گزارش مصرف برنامه‌ها · امروز", 19, Color.rgb(255, 65, 75), true))
@@ -150,6 +147,46 @@ class MainActivity : Activity() {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(6) }
         }
+
+    private fun toggleSpeedMeter() {
+        val prefs = getSharedPreferences("moel_net_settings", Context.MODE_PRIVATE)
+        val enabled = prefs.getBoolean("speed_meter_enabled", false)
+        if (enabled) {
+            prefs.edit().putBoolean("speed_meter_enabled", false).apply()
+            stopService(Intent(this, SpeedOverlayService::class.java))
+        } else {
+            prefs.edit().putBoolean("speed_meter_enabled", true).apply()
+            if (!Settings.canDrawOverlays(this)) {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            } else {
+                startSpeedMeterService()
+            }
+        }
+        syncSpeedMeter()
+    }
+
+    private fun syncSpeedMeter() {
+        if (!::meterButton.isInitialized) return
+        val enabled = getSharedPreferences("moel_net_settings", Context.MODE_PRIVATE)
+            .getBoolean("speed_meter_enabled", false)
+        if (enabled && Settings.canDrawOverlays(this)) {
+            startSpeedMeterService()
+            meterButton.text = "نمایشگر کنار ساعت: روشن  ·  خاموش کردن"
+            meterButton.setBackgroundColor(Color.rgb(35, 125, 75))
+        } else if (enabled) {
+            meterButton.text = "نمایشگر روشن است · برای دسترسی لمس کنید"
+            meterButton.setBackgroundColor(Color.rgb(155, 25, 40))
+        } else {
+            meterButton.text = "نمایشگر کنار ساعت: خاموش  ·  روشن کردن"
+            meterButton.setBackgroundColor(Color.rgb(155, 25, 40))
+        }
+    }
+
+    private fun startSpeedMeterService() {
+        val serviceIntent = Intent(this, SpeedOverlayService::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
+        else startService(serviceIntent)
+    }
 
     private fun updateTraffic() {
         val rx = TrafficStats.getTotalRxBytes()
