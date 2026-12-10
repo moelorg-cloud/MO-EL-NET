@@ -151,7 +151,10 @@ class MainActivity : Activity() {
     private fun toggleSpeedMeter() {
         val prefs = getSharedPreferences("moel_net_settings", Context.MODE_PRIVATE)
         val enabled = prefs.getBoolean("speed_meter_enabled", false)
-        if (enabled) {
+        if (enabled && !Settings.canDrawOverlays(this)) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            return
+        } else if (enabled) {
             prefs.edit().putBoolean("speed_meter_enabled", false).apply()
             stopService(Intent(this, SpeedOverlayService::class.java))
         } else {
