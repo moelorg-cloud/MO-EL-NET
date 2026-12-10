@@ -1,0 +1,106 @@
+package com.moelorg.net
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.provider.Settings
+import android.view.Gravity
+import android.view.WindowManager
+import android.widget.TextView
+import java.text.DecimalFormat
+
+class SpeedOverlayService : Service() {
+    private val handler = Handler(Looper.getMainLooper())
+    private var rx = 0L
+    private var tx = 0L
+    private var stamp = 0L
+    private var label: TextView? = null
+    private var window: WindowManager? = null
+    private val fmt = DecimalFormat("#,##0.0")
+
+    private val ticker = object : Runnable {
+        override fun run() {
+            val now = System.currentTimeMillis()
+            val newRx = android.net.TrafficStats.getTotalRxBytes()
+            val newTx = android.net.TrafficStats.getTotalTxBytes()
+            val seconds = ((now - stamp).coerceAtLeast(1)) / 1000.0
+            val down = if (rx >= 0 && newRx >= rx) ((newRx - rx) / seconds).toLong() else 0L
+            val up = if (tx >= 0 && newTx >= tx) ((newTx - tx) / seconds).toLong() else 0L
+            rx = newRx; tx = newTx; stamp = now
+            label?.text = "↓ ${rate(down)}   ↑ ${rate(up)}"
+            handler.postDelayed(this, 1000)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        createChannel()
+        startForeground(41, notification("در حال اندازه‌گیری سرعت اینترنت"))
+        if (Settings.canDrawOverlays(this)) addOverlay()
+        rx = android.net.TrafficStats.getTotalRxBytes()
+        tx = android.net.TrafficStats.getTotalTxBytes()
+        stamp = System.currentTimeMillis()
+        handler.post(ticker)
+    }
+
+    private fun addOverlay() {
+        window = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        label = TextView(this).apply {
+            text = "↓ 0 B/s   ↑ 0 B/s"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            setPadding(14, 9, 14, 9)
+            setBackgroundColor(Color.rgb(150, 20, 35))
+        }
+        val type = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                   else WindowManager.LayoutParams.TYPE_PHONE
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply { gravity = Gravity.TOP or Gravity.END; x = 10; y = 55 }
+        try { window?.addView(label, params) } catch (_: Exception) { label = null }
+    }
+
+    private fun rate(value: Long): String {
+        if (value < 1024) return "$value B/s"
+        val kb = value / 1024.0
+        return if (kb < 1024) "${fmt.format(kb)} KB/s" else "${fmt.format(kb / 1024)} MB/s"
+    }
+
+    private fun createChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = NotificationChannel("moel_net_speed", "MO.EL NET speed", NotificationManager.IMPORTANCE_LOW)
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    private fun notification(message: String): Notification {
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "moel_net_speed")
+                      else @Suppress("DEPRECATION") Notification.Builder(this)
+        return builder.setContentTitle("MO.EL NET")
+            .setContentText(message)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setOngoing(true)
+            .build()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacks(ticker)
+        try { if (label != null) window?.removeView(label) } catch (_: Exception) {}
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+}
