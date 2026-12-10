@@ -105,13 +105,15 @@ class MainActivity : Activity() {
             if (!Settings.canDrawOverlays(this)) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
             } else {
-                startService(Intent(this, SpeedOverlayService::class.java))
+                val serviceIntent = Intent(this, SpeedOverlayService::class.java)
+                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent)
+                else startService(serviceIntent)
             }
         })
         content.addView(actionButton("به‌روزرسانی آمار برنامه‌ها") { updateAppUsage() })
         content.addView(space(12))
-        content.addView(label("مصرف برنامه‌ها (امروز)", 19, Color.rgb(255, 65, 75), true))
-        content.addView(label("برای هر برنامه، آمار دانلود و آپلود و نمودار جداگانه نمایش داده می‌شود.", 12, Color.LTGRAY, false))
+        content.addView(label("گزارش مصرف برنامه‌ها · امروز", 19, Color.rgb(255, 65, 75), true))
+        content.addView(label("آیکون واقعی برنامه، نام، حجم دانلود و آپلود و نمودار مقایسه‌ای مصرف", 12, Color.LTGRAY, false))
         appUsageContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         content.addView(appUsageContainer)
         root.addView(scroll)
@@ -243,7 +245,7 @@ class MainActivity : Activity() {
                     }
                 }
                 .sortedByDescending { it.third[0] + it.third[1] }
-                .take(30)
+                .take(40)
 
             if (rows.isEmpty()) {
                 appUsageContainer.addView(label("برای امروز داده‌ای ثبت نشده است.", 14, Color.WHITE, false))
@@ -273,8 +275,8 @@ class MainActivity : Activity() {
     ) {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(11), dp(9), dp(11), dp(9))
-            setBackgroundColor(Color.rgb(27, 25, 30))
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            setBackgroundColor(Color.rgb(25, 24, 30))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(7) }
@@ -287,7 +289,13 @@ class MainActivity : Activity() {
         val icon = ImageView(this).apply {
             setImageDrawable(appIcon)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(10) }
+            setPadding(dp(2), dp(2), dp(2), dp(2))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.rgb(43, 40, 48))
+                cornerRadius = dp(11).toFloat()
+                setStroke(dp(1), Color.rgb(83, 72, 82))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(11) }
         }
         header.addView(icon)
         val titleBlock = LinearLayout(this).apply {
@@ -295,14 +303,14 @@ class MainActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         titleBlock.addView(label(appName, 15, Color.WHITE, true))
-        titleBlock.addView(label("مجموع مصرف: ${human(total)}", 12, Color.rgb(255, 210, 210), false))
+        titleBlock.addView(label("کل مصرف: ${human(total)}  ·  دانلود ${human(downloaded)}  ·  آپلود ${human(uploaded)}", 11, Color.rgb(225, 215, 222), false))
         header.addView(titleBlock)
         panel.addView(header)
 
         addUsageBar(panel, "دانلود  ${human(downloaded)}", downloaded, maxTotal, Color.rgb(255, 65, 75))
         addUsageBar(panel, "آپلود  ${human(uploaded)}", uploaded, maxTotal, Color.rgb(65, 165, 255))
         val share = (total.toDouble() * 100.0 / maxTotal).coerceIn(0.0, 100.0)
-        panel.addView(label("نسبت به پرمصرف‌ترین برنامه: ${fmt.format(share)}٪", 10, Color.LTGRAY, false))
+        panel.addView(label("سهم از پرمصرف‌ترین برنامه: ${fmt.format(share)}٪", 10, Color.LTGRAY, false))
         appUsageContainer.addView(panel)
     }
 
@@ -316,14 +324,14 @@ class MainActivity : Activity() {
             this.text = caption
             textSize = 10f
             setTextColor(Color.LTGRAY)
-            layoutParams = LinearLayout.LayoutParams(dp(112), LinearLayout.LayoutParams.WRAP_CONTENT)
+            layoutParams = LinearLayout.LayoutParams(dp(124), LinearLayout.LayoutParams.WRAP_CONTENT)
         }
         val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 100
             progress = ((value.toDouble() / maxValue.coerceAtLeast(1) * 100).toInt()).coerceIn(0, 100)
             progressTintList = ColorStateList.valueOf(color)
             progressBackgroundTintList = ColorStateList.valueOf(Color.rgb(65, 62, 68))
-            layoutParams = LinearLayout.LayoutParams(0, dp(7), 1f)
+            layoutParams = LinearLayout.LayoutParams(0, dp(9), 1f)
         }
         row.addView(text)
         row.addView(bar)
