@@ -130,7 +130,7 @@ class SpeedOverlayService : Service() {
                       else @Suppress("DEPRECATION") Notification.Builder(this)
         return builder.setContentTitle("MO.EL NET")
             .setContentText("نشانگر سرعت نزدیک نوار وضعیت فعال است")
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
             .setOngoing(true)
             .build()
     }
