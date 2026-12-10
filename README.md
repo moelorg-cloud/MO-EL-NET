@@ -1,6 +1,6 @@
 # MO.EL NET
 
-A lightweight Android network monitor for Android 6.0 (API 23) and newer.
+A lightweight Android network monitor and traffic dashboard for Android 6.0 (API 23) and newer.
 
 ## First version
 - Device-wide received, sent, and combined traffic counters (since boot).
